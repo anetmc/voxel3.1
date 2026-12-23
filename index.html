@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<title>VoxelCraft Plus - 3D 沙盒生存</title>
+<link rel=stylesheet href=voxelstyle.css></link>
+</head>
+<body>
+<div id="app"></div>
+
+<div id="crosshair"></div>
+<div id="darkTint"></div>
+<div id="waterTint"></div>
+<div id="hurtFlash"></div>
+
+<div id="hud">
+  <div>FPS <span id="fps">--</span> · <span id="dayText">第 1 天 ☀</span> · <span id="modeTag">生存</span><span id="stateTag"></span> · <span id="posText">0,0,0</span></div>
+  <div class="row" id="hearts"></div>
+  <div class="row" id="hungerBar"></div>
+  <div id="breathBar"><div id="breathFill"></div></div>
+</div>
+<div id="chatLog"></div>
+
+<div id="topBtns">
+  <div class="fn-btn" id="btnNet">🌐</div>
+  <div class="fn-btn" id="btnMenu">≡</div>
+  <div class="fn-btn touch-only" id="btnT">T</div>
+  <div class="fn-btn" id="modeBtn"><span id="modeTxt">生存</span></div>
+</div>
+
+<div id="joyZone"></div>
+<div id="joyBase"><div id="joyKnob"></div></div>
+<div id="jumpBtn">⤒</div>
+<div id="descBtn">⤓</div>
+<div id="eatBtn">🍽</div>
+
+<div id="foodMenu">
+  <div id="foodPanel">
+    <h3>🍽 食用（恢复饥饿）</h3>
+    <div id="foodList"></div>
+  </div>
+</div>
+<div id="btnE" class="fn-btn">E</div>
+<div id="hotbar"></div>
+
+<div id="invOverlay">
+  <div id="invPanel">
+    <h2>📦 物品栏 & 锤🔨合成</h2>
+    <div class="cur">手持：<span id="invCur">草方块</span>（生存模式下放置会消耗，挖掘会获得）</div>
+    <div id="invGrid"></div>
+    <div id="craftBox">
+      <h3>🔨 合成</h3>
+      <div id="craftList"></div>
+    </div>
+    <div id="craftBox">
+      <h3>🍎 食物背包</h3>
+      <div id="foodBox" style="color:#dbe7f2;font-size:12px;line-height:1.8"></div>
+    </div>
+  </div>
+</div>
+
+<div id="chatOverlay">
+  <div id="chatClose">✕</div>
+  <div id="chatBox">
+    <div id="chatHistory"></div>
+    <div id="chatRow">
+      <input id="chatInput" type="text" maxlength="120" placeholder="说点什么…（支持 /timeset 指令）" />
+      <button id="chatSend">发送</button>
+    </div>
+  </div>
+</div>
+
+<div id="cmdOverlay">
+  <div id="cmdBox">
+    <h3>⌘ 命令方块</h3>
+    <div class="sub">坐标 <b id="cmdPos">-</b>｜power=true 时每秒循环执行</div>
+    <input id="cmdText" type="text" maxlength="140" placeholder="/timeset noon" />
+    <div class="cmd-row">
+      <button id="cmdPower">⚡ power = false</button>
+      <button id="cmdRun">▶ 立即执行</button>
+    </div>
+    <div id="cmdStatus"></div>
+    <div id="cmdHint">
+      可用：/timeset morning·noon·afternoon·twilight·midnight｜/give 方块名或食物 [数量]｜/say 文字｜/tp x y z｜/setblock x y z 方块 [power=true]｜/gamemode creative·survival
+    </div>
+    <div class="cmd-row"><button id="cmdDone">完成</button></div>
+  </div>
+</div>
+
+<div id="blockUi" class="hidden">
+  <div class="panel">
+    <div class="ph"><h1 id="blockUiTitle">方块</h1><button id="blockUiClose" class="xbtn" aria-label="关闭">✕</button></div>
+    <div id="blockUiBody"></div>
+  </div>
+</div>
+
+<div id="netOverlay" class="hidden">
+  <div class="panel">
+    <div class="ph"><h1>🌐 联机（局域网）</h1><button id="netClose" class="xbtn" aria-label="关闭">✕</button></div>
+    <p class="sub" id="netStatus">未连接</p>
+    <div class="chips" id="netPlayers"></div>
+    <label for="netName">你的名字</label>
+    <input id="netName" type="text" maxlength="12" placeholder="玩家名" />
+    <div class="tabs">
+      <button id="netTabHost">🏠 我做主机</button>
+      <button id="netTabJoin">🔗 加入别人</button>
+    </div>
+    <div id="netHostBox">
+      <label for="netHostAddr">联机服务器地址（你自己电脑上运行的 lan-server.js）</label>
+      <input id="netHostAddr" type="text" placeholder="127.0.0.1:8788" />
+      <button id="netHostBtn" class="primary">🏠 开始联机（你的世界会同步给大家）</button>
+    </div>
+    <div id="netJoinBox" style="display:none">
+      <label for="netJoinAddr">主机电脑的 IP:端口</label>
+      <input id="netJoinAddr" type="text" placeholder="例如 192.168.1.8:8788" />
+      <button id="netJoinBtn" class="primary">🔗 加入主机的世界</button>
+    </div>
+    <button id="netLeave" style="display:none">⛔ 断开联机</button>
+    <div class="help">
+      <b>主机：</b>在自己电脑双击「启动联机服务器.bat」（或 <code>node lan-server.js</code>），地址填 <code>127.0.0.1:8788</code><br>
+      <b>朋友：</b>同一 WiFi 下打开本游戏 → 🌐 联机 →「加入别人」→ 填主机的 IP（主机电脑运行服务器时会打印，或用 ipconfig 查看）<br>
+      同步内容：方块改动 · 位置 · 聊天 · 时间 · 命令方块。僵尸/怪物各设备独立，不共享。
+    </div>
+  </div>
+</div>
+
+<div id="startOverlay">
+  <div class="panel">
+    <h1>⛏️ VoxelCraft Plus</h1>
+    <p class="sub">160×160 大世界 · 生存/创造 · 昼夜与僵尸 · 合成系统 · IndexedDB 存档</p>
+    <div id="saveList"><div class="save-tip">读取存档中…</div></div>
+    <div class="newRow">
+      <input id="saveName" type="text" maxlength="16" placeholder="新存档名称" />
+      <button id="createBtn">➕ 新建世界</button>
+    </div>
+    <button id="importSaveBtn" class="tex-open">📥 导入存档（.vxls 文件）</button>
+    <input id="importSaveFile" type="file" accept=".vxls,application/zip,application/x-zip-compressed" hidden />
+    <textarea id="importSavePaste" placeholder="或粘贴存档数据（iOS 复制的 JSON）…" spellcheck="false"
+      style="width:100%;box-sizing:border-box;height:54px;margin:-4px 0 8px;padding:8px;border-radius:10px;
+      border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.1);color:#fff;font-size:12px;resize:vertical"></textarea>
+    <button id="importSavePasteBtn" class="tex-open" style="margin-top:-6px">📋 粘贴存档数据导入</button>
+    <p class="sub" id="importSaveStatus" style="margin:-6px 0 10px"></p>
+    <button id="texBtnStart" class="tex-open">🎨 材质包（上传 ZIP 换方块贴图）</button>
+    <details class="ctrl-details"><summary>操作说明</summary><div class="keys" id="ctrlList"></div></details>
+  </div>
+</div>
+
+<div id="pauseMenu" class="hidden">
+  <div class="panel">
+    <h1>⏸ 已暂停</h1>
+    <p id="pauseSaveName">存档：-</p>
+    <button id="btnResume">▶ 继续游戏</button>
+    <button id="btnSave">💾 保存存档</button>
+    <button id="btnExportVxls">📤 导出存档（.vxls）</button>
+    <button id="btnNetPause">🌐 联机（局域网）</button>
+    <button id="texBtnPause">🎨 材质包</button>
+    <button id="btnQuit">🚪 保存并退出</button>
+  </div>
+</div>
+
+<div id="texPanel" class="hidden">
+  <div class="panel">
+    <div class="ph"><h1>🎨 材质包</h1><button id="texClose" class="xbtn" aria-label="关闭">✕</button></div>
+    <p class="sub" id="texStatus">当前：默认纯色方块</p>
+    <div class="chips" id="texChips"></div>
+    <div class="mod-cards">
+      <button class="mod-card" id="texPickZip">🖼️<b>材质包 · ZIP</b><span>选择 .zip 文件</span></button>
+      <button class="mod-card" id="texPickVclr">🌈<b>材质包 · VCLR</b><span>选择 .vclr 文件（和 ZIP 同格式）</span></button>
+    </div>
+    <button id="texClear">🗑 移除材质包</button>
+    <div style="border-top:1px solid rgba(255,255,255,.12);margin:6px 0 2px"></div>
+    <div class="chips" id="modChips"></div>
+    <p class="sub" id="modStatus">未安装模组方块</p>
+    <div class="mod-cards">
+      <button class="mod-card" id="modPickZip">🗜️<b>导入模组 · ZIP</b><span>选择 .zip 文件（按 ZIP 格式读取）</span></button>
+      <button class="mod-card" id="modPickVxlm">📦<b>导入模组 · VXLM</b><span>选择 .vxlm 文件（每个子文件夹一个方块）</span></button>
+    </div>
+    <input id="texFileZip" type="file" accept=".zip,application/zip,application/x-zip-compressed" hidden />
+    <input id="texFileVclr" type="file" accept=".vclr,application/zip,application/x-zip-compressed" hidden />
+    <input id="modFileZip" type="file" accept=".zip,application/zip,application/x-zip-compressed" hidden />
+    <input id="modFileVxlm" type="file" accept=".vxlm,application/zip,application/x-zip-compressed" hidden />
+  </div>
+</div>
+
+<div id="deathOverlay" class="hidden">
+  <div class="panel">
+    <h1>💀 你死了</h1>
+    <p id="deathReason">摔死了…</p>
+    <button id="respawnBtn"> ⟳ 重生 </button>
+  </div>
+</div>
+
+<!-- iOS / 应用内窗口导出存档的备用面板（系统分享不可用时使用） -->
+<div id="saveShareOverlay" class="hidden">
+  <div class="panel">
+    <div class="ph"><h1>📤 存档已生成</h1><button id="saveShareClose" class="xbtn" aria-label="关闭">✕</button></div>
+    <p class="sub" id="saveShareTip">当前环境不支持直接下载，请用下面的方式保存：</p>
+    <button id="saveShareAgain">📁 用系统分享保存到「文件」</button>
+    <button id="saveShareCopy">📋 复制存档数据（备用）</button>
+    <textarea id="saveShareText" readonly spellcheck="false" aria-label="存档数据"
+      style="width:100%;box-sizing:border-box;height:70px;margin-top:8px;padding:8px;border-radius:8px;
+      border:1px solid rgba(255,255,255,.2);background:rgba(0,0,0,.3);color:#9fb6c9;font-size:11px;resize:vertical"></textarea>
+    <p class="sub" id="saveShareResult"></p>
+  </div>
+</div>
+
+<script src=voxelthree.js></script>
+<script src=voxelclient.js></script>
+</body>
+</html>
