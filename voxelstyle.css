@@ -1,0 +1,373 @@
+
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #87CEEB;
+    font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    touch-action: none; -webkit-user-select: none; user-select: none; }
+  #app { position: fixed; inset: 0; }
+  canvas { display: block; touch-action: none; }
+
+  /* ---------- 准星 ---------- */
+  #crosshair { position: fixed; left: 50%; top: 50%; transform: translate(-50%,-50%);
+    width: 20px; height: 20px; pointer-events: none; z-index: 10; opacity: .9; }
+  #crosshair::before, #crosshair::after { content: ""; position: absolute; background: #fff; mix-blend-mode: difference; }
+  #crosshair::before { left: 50%; top: 0; width: 2px; height: 100%; transform: translateX(-50%); }
+  #crosshair::after  { top: 50%; left: 0; height: 2px; width: 100%; transform: translateY(-50%); }
+
+  /* ---------- 水下滤镜 / 受伤闪红 / 黑暗滤镜 ---------- */
+  #waterTint { position: fixed; inset: 0; background: rgba(30,90,180,.32); opacity: 0;
+    pointer-events: none; z-index: 8; transition: opacity .25s; }
+  #darkTint { position: fixed; inset: 0; background: #000; opacity: 0;
+    pointer-events: none; z-index: 7; transition: opacity .35s; }
+  #hurtFlash { position: fixed; inset: 0; background: rgba(255,30,30,.4); opacity: 0;
+    pointer-events: none; z-index: 25; transition: opacity .45s; }
+
+  /* ---------- HUD ---------- */
+  #hud { position: fixed; top: calc(10px + env(safe-area-inset-top)); left: 12px; z-index: 10;
+    color: #fff; font-size: 11px; text-shadow: 0 1px 3px #000; line-height: 1.6;
+    background: rgba(0,0,0,.28); padding: 6px 10px; border-radius: 8px; pointer-events: none; }
+  #hud .row { display: flex; gap: 2px; font-size: 12px; }
+  #hearts span, #hungerBar span { filter: drop-shadow(0 1px 1px #000); }
+  #breathBar { width: 100px; height: 6px; background: rgba(255,255,255,.2); border-radius: 3px;
+    overflow: hidden; display: none; margin-top: 3px; }
+  #breathFill { height: 100%; width: 100%; background: #4fc3f7; }
+  #modeTag { color: #ffd54a; font-weight: 700; }
+
+  /* ---------- 聊天记录 ---------- */
+  #chatLog { position: fixed; top: calc(118px + env(safe-area-inset-top)); left: 12px; z-index: 9;
+    max-width: 60vw; pointer-events: none; }
+  .chat-msg { background: rgba(0,0,0,.4); color: #fff; font-size: 12px; padding: 4px 9px;
+    border-radius: 7px; margin-top: 4px; text-shadow: 0 1px 2px #000; width: fit-content;
+    animation: msgIn .2s ease-out; transition: opacity .8s; overflow-wrap: break-word; }
+  .chat-msg .who { color: #ffd54a; font-weight: 600; }
+  .chat-msg.fade { opacity: 0; }
+  @keyframes msgIn { from { transform: translateX(-8px); opacity: 0; } to { transform: none; opacity: 1; } }
+
+  /* ---------- 顶部按钮 ---------- */
+  #topBtns { position: fixed; top: calc(10px + env(safe-area-inset-top)); right: 12px; z-index: 15;
+    display: flex; gap: 8px; }
+  .fn-btn { width: 44px; height: 44px; border-radius: 12px; border: 1px solid rgba(255,255,255,.35);
+    background: rgba(20,30,45,.6); color: #fff; font-size: 18px; font-weight: 800;
+    display: flex; align-items: center; justify-content: center; backdrop-filter: blur(4px); }
+  .fn-btn:active { background: rgba(255,255,255,.25); }
+  #modeBtn { font-size: 11px; width: 52px; line-height: 1.1; flex-direction: column; }
+
+  /* 触屏专属控件在桌面端隐藏 */
+  body:not(.touch) #topBtns .touch-only { display: none; }
+  body:not(.touch) #joyZone, body:not(.touch) #joyBase,
+  body:not(.touch) #jumpBtn, body:not(.touch) #eatBtn,
+  body:not(.touch) #descBtn, body:not(.touch) #btnE { display: none; }
+  body:not(.touch) #hotbar { bottom: 12px; }
+  body:not(.touch) .slot { cursor: pointer; }
+
+  /* ---------- 虚拟摇杆 / 跳跃 / 吃 ---------- */
+  #joyZone { position: fixed; left: 0; bottom: 0; width: 45vw; height: 55vh; z-index: 12; }
+  #joyBase { position: fixed; left: 34px; bottom: calc(34px + env(safe-area-inset-bottom));
+    width: 118px; height: 118px; border-radius: 50%; z-index: 13;
+    background: rgba(0,0,0,.28); border: 2px solid rgba(255,255,255,.3); pointer-events: none; }
+  #joyKnob { position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%);
+    width: 52px; height: 52px; border-radius: 50%;
+    background: rgba(255,255,255,.55); border: 2px solid rgba(255,255,255,.8); }
+  #jumpBtn { position: fixed; right: 24px; bottom: calc(104px + env(safe-area-inset-bottom));
+    width: 62px; height: 62px; border-radius: 50%; z-index: 13;
+    background: rgba(20,30,45,.55); border: 2px solid rgba(255,255,255,.4);
+    color: #fff; font-size: 24px; display: flex; align-items: center; justify-content: center;
+    backdrop-filter: blur(4px); }
+  #jumpBtn:active { background: rgba(255,255,255,.3); }
+  /* 飞行中：跳跃键变绿并显示 ✈ */
+  #jumpBtn.fly { background: rgba(66,184,131,.62); border-color: rgba(140,255,200,.85);
+    box-shadow: 0 0 12px rgba(66,184,131,.7); }
+  /* 降落 / 下蹲小键：贴在跳跃键正上方 */
+  #descBtn { position: fixed; right: 31px; bottom: calc(176px + env(safe-area-inset-bottom));
+    width: 48px; height: 48px; border-radius: 13px; z-index: 13;
+    background: rgba(20,30,45,.5); border: 2px solid rgba(255,255,255,.35);
+    color: #fff; font-size: 19px; display: flex; align-items: center; justify-content: center;
+    backdrop-filter: blur(4px); opacity: .88; }
+  #descBtn:active { background: rgba(255,255,255,.3); opacity: 1; }
+  #descBtn.on { background: rgba(255,193,7,.45); border-color: rgba(255,213,79,.9); opacity: 1; }
+  #eatBtn { position: fixed; right: calc(100px + env(safe-area-inset-right));
+    bottom: calc(104px + env(safe-area-inset-bottom));
+    width: 62px; height: 62px; border-radius: 50%; z-index: 13;
+    background: rgba(20,30,45,.55); border: 2px solid rgba(255,255,255,.4);
+    color: #fff; font-size: 22px; display: flex; align-items: center; justify-content: center;
+    backdrop-filter: blur(4px); }
+  #eatBtn:active { background: rgba(255,255,255,.3); }
+  #foodMenu { position: fixed; inset: 0; z-index: 20; display: none; }
+  #foodMenu.open { display: block; }
+  #foodPanel { position: absolute; right: 16px; bottom: calc(178px + env(safe-area-inset-bottom));
+    width: min(78vw, 300px); background: rgba(18,28,44,.96); border: 1px solid rgba(255,255,255,.2);
+    border-radius: 14px; padding: 12px; }
+  #foodPanel h3 { color: #fff; font-size: 14px; margin-bottom: 8px; text-align: center; }
+  .food-row { display: flex; align-items: center; justify-content: space-between;
+    background: rgba(255,255,255,.07); border-radius: 9px; padding: 7px 10px; margin-bottom: 6px; }
+  .food-row .txt { color: #dbe7f2; font-size: 13px; }
+  .food-row .sub { color: #9fb6c9; font-size: 10px; margin-top: 1px; }
+  .food-row button { border: none; border-radius: 8px; padding: 6px 14px; font-weight: 700;
+    background: linear-gradient(135deg, #42b883, #2f9e63); color: #fff; font-size: 12px; }
+  .food-row button:disabled { background: rgba(255,255,255,.15); color: #8899aa; }
+  #btnE { position: fixed; right: 12px; top: calc(64px + env(safe-area-inset-top));
+    width: 48px; height: 48px; border-radius: 12px; z-index: 15; font-size: 20px; }
+
+  /* ---------- 快捷条 ---------- */
+  #hotbar { position: fixed; left: 50%; bottom: calc(10px + env(safe-area-inset-bottom));
+    transform: translateX(-50%); display: flex; gap: 5px; padding: 5px; z-index: 11;
+    background: rgba(0,0,0,.35); border-radius: 10px; backdrop-filter: blur(4px); }
+  .slot { width: 40px; height: 40px; border-radius: 8px; border: 2px solid rgba(255,255,255,.35);
+    display: flex; align-items: center; justify-content: center; position: relative; }
+  .slot.active { border-color: #ffd54a; box-shadow: 0 0 10px rgba(255,213,74,.7); }
+  .slot .cube { width: 24px; height: 24px; border-radius: 4px;
+    background: linear-gradient(135deg, var(--c1), var(--c2)); border: 1px solid rgba(0,0,0,.4); }
+  .slot .num { position: absolute; top: 1px; left: 4px; font-size: 9px; color: #fff; text-shadow: 0 1px 2px #000; }
+  .slot .cnt { position: absolute; bottom: 1px; right: 3px; font-size: 9px; color: #fff; text-shadow: 0 1px 2px #000; }
+
+  /* ---------- 物品栏 + 合成 ---------- */
+  #invOverlay { position: fixed; inset: 0; z-index: 30; display: none;
+    align-items: center; justify-content: center; background: rgba(0,10,25,.78); backdrop-filter: blur(3px); }
+  #invOverlay.open { display: flex; }
+  #invPanel { background: rgba(18,28,44,.96); border: 1px solid rgba(255,255,255,.18);
+    border-radius: 16px; padding: 18px; width: min(94vw, 460px); max-height: 88vh;
+    overflow-y: auto; touch-action: pan-y; }
+  #invPanel h2 { color: #fff; font-size: 17px; text-align: center; margin-bottom: 2px; }
+  #invPanel .cur { color: #9fb6c9; font-size: 12px; text-align: center; margin-bottom: 12px; }
+  #invGrid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .inv-item { border-radius: 12px; border: 2px solid rgba(255,255,255,.2);
+    background: rgba(255,255,255,.06); display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 4px; padding: 8px 2px; }
+  .inv-item:active { background: rgba(255,255,255,.18); }
+  .inv-item.sel { border-color: #ffd54a; background: rgba(255,213,74,.15); }
+  .inv-item.zero { opacity: .38; }
+  .inv-item .cube { width: 30px; height: 30px; border-radius: 6px;
+    background: linear-gradient(135deg, var(--c1), var(--c2)); border: 1px solid rgba(0,0,0,.4); }
+  .inv-item span { color: #dbe7f2; font-size: 10px; text-align: center; line-height: 1.2; }
+  #craftBox { margin-top: 14px; border-top: 1px solid rgba(255,255,255,.15); padding-top: 10px; }
+  #craftBox h3 { color: #fff; font-size: 14px; margin-bottom: 8px; }
+  .craft-row { display: flex; align-items: center; justify-content: space-between;
+    background: rgba(255,255,255,.06); border-radius: 9px; padding: 7px 10px; margin-bottom: 6px; }
+  .craft-row .txt { color: #dbe7f2; font-size: 12px; }
+  .craft-row button { border: none; border-radius: 8px; padding: 6px 14px; font-weight: 700;
+    background: linear-gradient(135deg, #42b883, #2f9e63); color: #fff; font-size: 12px; }
+  .craft-row button:disabled { background: rgba(255,255,255,.15); color: #8899aa; }
+
+  /* ---------- 聊天 ---------- */
+  #chatOverlay { position: fixed; inset: 0; z-index: 40; display: none; flex-direction: column;
+    justify-content: flex-end; background: rgba(0,0,0,.35); }
+  #chatOverlay.open { display: flex; }
+  #chatBox { background: rgba(15,24,38,.96); border-top: 1px solid rgba(255,255,255,.2);
+    padding: calc(10px + env(safe-area-inset-bottom)) 12px 12px; }
+  #chatHistory { max-height: 32vh; overflow-y: auto; margin-bottom: 10px;
+    -webkit-overflow-scrolling: touch; touch-action: pan-y; }
+  #chatRow { display: flex; gap: 8px; }
+  #chatInput { flex: 1; height: 44px; border-radius: 10px; border: 1px solid rgba(255,255,255,.3);
+    background: rgba(255,255,255,.1); color: #fff; font-size: 15px; padding: 0 12px; outline: none; }
+  #chatInput::placeholder { color: rgba(255,255,255,.45); }
+  #chatSend { width: 64px; height: 44px; border: none; border-radius: 10px;
+    background: linear-gradient(135deg, #42b883, #2f9e63); color: #fff; font-weight: 700; font-size: 15px; }
+  #chatClose { position: absolute; top: calc(12px + env(safe-area-inset-top)); right: 12px;
+    width: 40px; height: 40px; border-radius: 50%; border: 1px solid rgba(255,255,255,.35);
+    background: rgba(0,0,0,.4); color: #fff; font-size: 17px; }
+
+  /* ---------- 命令方块 ---------- */
+  #cmdOverlay { position: fixed; inset: 0; z-index: 42; display: none; align-items: center;
+    justify-content: center; padding: 16px; background: rgba(0,0,0,.55); }
+  #cmdOverlay.open { display: flex; }
+  #cmdBox { width: 100%; max-width: 440px; padding: 18px; color: #fff; border-radius: 16px;
+    background: rgba(15,24,38,.97); border: 1px solid rgba(255,190,120,.35);
+    box-shadow: 0 18px 50px rgba(0,0,0,.6); }
+  #cmdBox h3 { font-size: 17px; margin: 0 0 4px; color: #ffc477; }
+  #cmdBox .sub { font-size: 12px; color: #93a4b8; margin-bottom: 12px; }
+  #cmdText { width: 100%; height: 44px; border-radius: 10px; border: 1px solid rgba(255,255,255,.25);
+    background: rgba(255,255,255,.08); color: #fff; font-size: 15px; padding: 0 12px; outline: none;
+    font-family: ui-monospace, Menlo, Consolas, monospace; }
+  #cmdText::placeholder { color: rgba(255,255,255,.35); }
+  .cmd-row { display: flex; gap: 8px; margin-top: 10px; }
+  .cmd-row button { flex: 1; height: 40px; border: none; border-radius: 10px; font-size: 14px;
+    font-weight: 600; color: #fff; background: rgba(255,255,255,.14); }
+  #cmdPower.on { background: linear-gradient(135deg, #ffb347, #df7d1c); color: #2a1500; }
+  #cmdRun { background: linear-gradient(135deg, #42b883, #2f9e63); }
+  #cmdStatus { min-height: 18px; margin-top: 6px; font-size: 12px; color: #7ee787; }
+  #cmdHint { margin-top: 8px; font-size: 11px; line-height: 1.7; color: #8ea0b5; }
+
+  /* ---------- 开始 / 暂停 / 死亡 ---------- */
+  #startOverlay { position: fixed; inset: 0; z-index: 50; display: flex; align-items: center;
+    justify-content: center; background: radial-gradient(ellipse at center, rgba(10,30,50,.55), rgba(0,0,0,.88));
+    color: #fff; text-align: center; cursor: pointer; }
+  #startOverlay.hidden, #deathOverlay.hidden { display: none; }
+  #startOverlay .panel { max-width: 580px; padding: 30px 38px; background: rgba(15,25,40,.8);
+    border-radius: 18px; border: 1px solid rgba(255,255,255,.15); box-shadow: 0 20px 60px rgba(0,0,0,.5); }
+  #startOverlay h1 { font-size: 34px; letter-spacing: 2px; margin-bottom: 6px; color: #7ee787;
+    text-shadow: 0 2px 10px rgba(0,0,0,.6); }
+  #startOverlay p.sub { color: #9fb6c9; margin-bottom: 18px; font-size: 13px; }
+  #startOverlay .keys { display: grid; grid-template-columns: auto 1fr; gap: 7px 14px;
+    text-align: left; font-size: 13px; margin: 0 auto 20px; width: fit-content; }
+  .key { background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.25);
+    border-radius: 6px; padding: 2px 10px; font-weight: 600; white-space: nowrap; }
+  #playBtn { font-size: 17px; padding: 11px 40px; border: none; border-radius: 10px; cursor: pointer;
+    background: linear-gradient(135deg, #42b883, #2f9e63); color: #fff; font-weight: 700;
+    box-shadow: 0 6px 18px rgba(66,184,131,.4); }
+  #deathOverlay { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center;
+    justify-content: center; background: rgba(120,10,10,.55); backdrop-filter: blur(2px); color: #fff; }
+  #deathOverlay .panel { text-align: center; background: rgba(20,10,10,.9); padding: 34px 50px;
+    border-radius: 16px; border: 1px solid rgba(255,120,120,.4); }
+  #deathOverlay h1 { font-size: 32px; color: #ff8a80; margin-bottom: 8px; }
+  #deathOverlay p { color: #e0c3c3; margin-bottom: 20px; font-size: 14px; }
+  #respawnBtn { font-size: 16px; padding: 10px 36px; border: none; border-radius: 10px; cursor: pointer;
+    background: linear-gradient(135deg, #42b883, #2f9e63); color: #fff; font-weight: 700; }
+
+  /* ---------- 存档列表 / 暂停菜单 ---------- */
+  #saveList { margin: 6px 0 12px; max-height: 42vh; overflow-y: auto; touch-action: pan-y; text-align: left; }
+  .save-card { display: flex; align-items: center; justify-content: space-between;
+    background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.15);
+    border-radius: 12px; padding: 10px 14px; margin-bottom: 8px; }
+  .save-card .info { text-align: left; }
+  .save-card .nm { font-weight: 700; font-size: 15px; }
+  .save-card .meta { font-size: 11px; color: #9fb6c9; margin-top: 2px; }
+  .save-card .ops { display: flex; gap: 6px; }
+  .save-card button { border: none; border-radius: 8px; padding: 7px 12px; font-weight: 700;
+    cursor: pointer; font-size: 12px; }
+  .btn-enter { background: linear-gradient(135deg, #42b883, #2f9e63); color: #fff; }
+  .btn-del { background: rgba(255,80,80,.25); color: #ff8a80; border: 1px solid rgba(255,120,120,.4); }
+  .save-tip { color: #9fb6c9; font-size: 13px; padding: 8px; }
+  .newRow { display: flex; gap: 8px; margin-bottom: 14px; }
+  .newRow input { flex: 1; height: 40px; border-radius: 10px; border: 1px solid rgba(255,255,255,.3);
+    background: rgba(255,255,255,.1); color: #fff; padding: 0 12px; outline: none; font-size: 14px; }
+  .newRow button { border: none; border-radius: 10px; padding: 0 16px; font-weight: 700;
+    background: linear-gradient(135deg, #42b883, #2f9e63); color: #fff; cursor: pointer; }
+  .ctrl-details { color: #9fb6c9; font-size: 12px; text-align: left; }
+  .ctrl-details summary { cursor: pointer; }
+  .ctrl-details .keys { margin: 10px auto 0; }
+  .tex-open { display: block; width: 100%; margin: 0 0 12px; padding: 10px; border-radius: 10px;
+    border: 1px solid rgba(255,255,255,.25); background: rgba(255,255,255,.08); color: #fff;
+    font-size: 13px; font-weight: 700; cursor: pointer; }
+  .tex-open:hover { background: rgba(255,255,255,.18); }
+  #pauseMenu { position: fixed; inset: 0; z-index: 55; display: flex; align-items: center;
+    justify-content: center; background: rgba(0,0,0,.6); backdrop-filter: blur(3px); color: #fff; }
+  #pauseMenu.hidden { display: none; }
+  #pauseMenu .panel { background: rgba(15,25,40,.92); border-radius: 16px; padding: 26px 40px;
+    border: 1px solid rgba(255,255,255,.15); display: flex; flex-direction: column; gap: 10px; min-width: 250px; }
+  #pauseMenu h1 { font-size: 24px; color: #7ee787; margin-bottom: 2px; }
+  #pauseMenu button { font-size: 15px; padding: 10px 30px; border: none; border-radius: 10px;
+    cursor: pointer; background: rgba(255,255,255,.12); color: #fff; font-weight: 700; }
+  #pauseMenu button:hover { background: rgba(255,255,255,.22); }
+  #pauseSaveName { color: #9fb6c9; font-size: 12px; margin-bottom: 6px; }
+
+  /* ---------- 材质包 ---------- */
+  #texPanel { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center;
+    justify-content: center; background: rgba(0,0,0,.62); backdrop-filter: blur(3px); color: #fff; }
+  #texPanel.hidden { display: none; }
+  #texPanel .panel { background: rgba(15,25,40,.96); border-radius: 16px; padding: 20px 22px;
+    border: 1px solid rgba(255,255,255,.15); width: min(92vw, 420px);
+    display: flex; flex-direction: column; gap: 8px; max-height: 88vh; overflow-y: auto; }
+  #texPanel .ph { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  #texPanel h1 { font-size: 20px; color: #7ee787; }
+  /* 右上角关闭按钮：手机上一眼就能找到"返回" */
+  #texPanel .xbtn { padding: 4px 12px; font-size: 18px; line-height: 1.2; border-radius: 10px;
+    background: rgba(255,255,255,.14); flex: none; }
+  @media (max-width: 520px) {
+    #texPanel .panel { padding: 14px 14px; width: 96vw; gap: 7px; max-height: 92vh; }
+    #texPanel h1 { font-size: 17px; }
+    #texPanel button { padding: 9px 14px; font-size: 13px; }
+    #startOverlay .panel { padding: 20px 18px; max-height: 92vh; overflow-y: auto; }
+    #startOverlay h1 { font-size: 25px; }
+  }
+  #texPanel .sub { color: #9fb6c9; font-size: 12px; line-height: 1.6; }
+  #texPanel .sub.ok { color: #8ce99a; }
+  #texPanel .sub.err { color: #ff8a80; }
+  #texPanel .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 2px 0 4px; }
+  #texPanel .chip { font-size: 11px; padding: 3px 8px; border-radius: 8px;
+    background: rgba(66,184,131,.18); border: 1px solid rgba(66,184,131,.45); color: #8ce99a; }
+  #texPanel button { font-size: 14px; padding: 10px 18px; border: none; border-radius: 10px;
+    cursor: pointer; background: rgba(255,255,255,.12); color: #fff; font-weight: 700; }
+  #texPanel button.primary { background: linear-gradient(135deg, #42b883, #2f9e63); }
+  #texPanel button:hover { filter: brightness(1.12); }
+  #texPanel button:disabled { opacity: .45; cursor: default; }
+  /* 模组导入双卡片（ZIP / VXLM） */
+  #texPanel .mod-cards { display: flex; gap: 8px; margin-top: 2px; }
+  #texPanel .mod-card { flex: 1; display: flex; flex-direction: column; align-items: center;
+    gap: 3px; margin: 0; padding: 13px 8px 11px; font-size: 20px; line-height: 1.3;
+    border: 1px dashed rgba(255,255,255,.3); border-radius: 12px;
+    background: rgba(255,255,255,.06); color: #fff; cursor: pointer; }
+  #texPanel .mod-card b { font-size: 13px; }
+  #texPanel .mod-card span { font-size: 11px; color: #9fb6c9; }
+  #texPanel .mod-card:hover { filter: none; background: rgba(66,184,131,.15); border-color: rgba(66,184,131,.7); }
+  #texPanel .mod-card:disabled { opacity: .55; cursor: default; }
+  @media (max-width: 520px) { #texPanel .mod-card { padding: 10px 6px 9px; } }
+
+  /* ---------- 模组方块自定义 UI（block.json: ui=true + ui.js） ---------- */
+  #blockUi { position: fixed; inset: 0; z-index: 62; display: flex; align-items: center;
+    justify-content: center; background: rgba(0,0,0,.55); color: #fff; }
+  #blockUi.hidden { display: none; }
+  #blockUi .panel { background: rgba(15,25,40,.96); border-radius: 16px; padding: 18px 20px;
+    border: 1px solid rgba(255,255,255,.15); width: min(92vw, 440px);
+    max-height: 86vh; overflow-y: auto; box-shadow: 0 20px 60px rgba(0,0,0,.5); }
+  #blockUi .ph { display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    margin-bottom: 10px; }
+  #blockUi h1 { font-size: 18px; color: #7ee787; }
+  #blockUi .xbtn { padding: 4px 12px; font-size: 18px; line-height: 1.2; border-radius: 10px;
+    border: none; background: rgba(255,255,255,.14); color: #fff; cursor: pointer; font-weight: 700; }
+  #blockUi .xbtn:hover { background: rgba(255,255,255,.24); }
+  #blockUi .sub { color: #9fb6c9; font-size: 13px; line-height: 1.6; }
+  #blockUi .sub.err { color: #ff8a80; }
+  #blockUiBody { color: #e8f0f7; font-size: 14px; line-height: 1.6; }
+  #blockUiBody p { margin: 6px 0; }
+  #blockUiBody button { font-size: 14px; padding: 9px 16px; margin: 4px 4px 0 0; border: none;
+    border-radius: 10px; cursor: pointer; background: rgba(66,184,131,.9); color: #fff; font-weight: 700; }
+  #blockUiBody button:hover { filter: brightness(1.12); }
+  #blockUiBody input[type=text], #blockUiBody input[type=number] { width: 100%; box-sizing: border-box;
+    padding: 9px 12px; margin: 4px 0; border-radius: 6px; border: 1px solid rgba(255,255,255,.35);
+    background: rgba(255,255,255,.95); color: #1a1a1a; font-size: 14px; }
+  @media (max-width: 520px) {
+    #blockUi .panel { width: 96vw; padding: 14px 14px; max-height: 90vh; }
+    #blockUi h1 { font-size: 16px; }
+  }
+
+  /* ---------- iOS 存档导出备用面板 ---------- */
+  #saveShareOverlay { position: fixed; inset: 0; z-index: 63; display: flex; align-items: center;
+    justify-content: center; background: rgba(0,0,0,.6); color: #fff; }
+  #saveShareOverlay.hidden { display: none; }
+  #saveShareOverlay .panel { background: rgba(15,25,40,.97); border-radius: 16px; padding: 18px 20px;
+    border: 1px solid rgba(255,255,255,.15); width: min(92vw, 400px); box-shadow: 0 20px 60px rgba(0,0,0,.5); }
+  #saveShareOverlay .ph { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+  #saveShareOverlay h1 { font-size: 18px; color: #7ee787; margin: 0; }
+  #saveShareOverlay .xbtn { padding: 4px 12px; font-size: 18px; line-height: 1.2; border-radius: 10px;
+    border: none; background: rgba(255,255,255,.14); color: #fff; cursor: pointer; font-weight: 700; }
+  #saveShareOverlay .sub { color: #9fb6c9; font-size: 13px; line-height: 1.6; margin: 6px 0; }
+  #saveShareOverlay button:not(.xbtn) { display: block; width: 100%; border: none; border-radius: 10px;
+    padding: 11px; margin: 8px 0 0; font-size: 14px; font-weight: 700; cursor: pointer;
+    background: linear-gradient(135deg, #42b883, #2f9e63); color: #fff; }
+
+  /* ---------- 局域网联机 ---------- */
+  #netOverlay { position: fixed; inset: 0; z-index: 63; display: flex; align-items: center;
+    justify-content: center; background: rgba(0,0,0,.55); color: #fff; }
+  #netOverlay.hidden { display: none; }
+  #netOverlay .panel { background: rgba(15,25,40,.96); border-radius: 16px; padding: 18px 20px;
+    border: 1px solid rgba(255,255,255,.15); width: min(92vw, 470px);
+    max-height: 88vh; overflow-y: auto; box-shadow: 0 20px 60px rgba(0,0,0,.5); }
+  #netOverlay .ph { display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    margin-bottom: 8px; }
+  #netOverlay h1 { font-size: 18px; color: #7ee787; margin: 0; }
+  #netOverlay .xbtn { padding: 4px 12px; font-size: 18px; line-height: 1.2; border-radius: 10px;
+    border: none; background: rgba(255,255,255,.14); color: #fff; cursor: pointer; font-weight: 700; }
+  #netOverlay .sub { color: #9fb6c9; font-size: 13px; line-height: 1.6; margin: 6px 0; }
+  #netOverlay .sub.ok { color: #8ce99a; }
+  #netOverlay .sub.err { color: #ff8a80; }
+  #netOverlay label { display: block; font-size: 12px; color: #9fb6c9; margin: 10px 0 4px; }
+  #netOverlay input { width: 100%; box-sizing: border-box; padding: 10px 12px; border-radius: 8px;
+    border: 1px solid rgba(255,255,255,.3); background: rgba(255,255,255,.95); color: #1a1a1a;
+    font-size: 14px; }
+  #netOverlay button { display: block; width: 100%; box-sizing: border-box; margin: 8px 0 0;
+    padding: 11px 14px; font-size: 14px; font-weight: 700; border: none; border-radius: 10px;
+    cursor: pointer; background: rgba(255,255,255,.12); color: #fff; }
+  #netOverlay button:hover { filter: brightness(1.12); }
+  #netOverlay button.primary { background: linear-gradient(135deg, #42b883, #2f9e63); }
+  #netOverlay .tabs { display: flex; gap: 8px; margin-top: 6px; }
+  #netOverlay .tabs button { background: rgba(255,255,255,.10); }
+  #netOverlay .tabs button.on { background: rgba(66,184,131,.85); }
+  #netOverlay .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 2px 0 4px; }
+  #netOverlay .chip { font-size: 11px; padding: 3px 8px; border-radius: 8px;
+    background: rgba(66,184,131,.18); border: 1px solid rgba(66,184,131,.45); color: #8ce99a; }
+  #netOverlay .help { border-top: 1px solid rgba(255,255,255,.12); margin-top: 12px; padding-top: 10px;
+    font-size: 12px; color: #9fb6c9; line-height: 1.75; }
+  #netOverlay .help code { background: rgba(255,255,255,.1); padding: 1px 5px; border-radius: 5px; }
+  @media (max-width: 520px) {
+    #netOverlay .panel { width: 96vw; padding: 14px 14px; max-height: 90vh; }
+    #netOverlay h1 { font-size: 16px; }
+  }
